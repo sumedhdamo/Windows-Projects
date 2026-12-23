@@ -1,0 +1,35 @@
+
+# ARHL OneDrive Process Health Monitor
+# Read-only monitoring. Does not restart or modify OneDrive.
+
+$ErrorActionPreference = "Stop"
+
+try {
+    $Processes = Get-CimInstance Win32_Process `
+        -Filter "Name='OneDrive.exe'"
+
+    if ($Processes) {
+        $Owners = foreach ($Process in $Processes) {
+            $Owner = Invoke-CimMethod `
+                -InputObject $Process `
+                -MethodName GetOwner
+
+            if ($Owner.ReturnValue -eq 0) {
+                "$($Owner.Domain)\$($Owner.User)"
+            }
+        }
+
+        $OwnerList = $Owners -join ", "
+
+        Write-Output "ONEDRIVE_RUNNING | Owner: $OwnerList"
+        exit 0
+    }
+    else {
+        Write-Output "ONEDRIVE_STOPPED | No OneDrive.exe process found"
+        exit 1
+    }
+}
+catch {
+    Write-Output "MONITORING_ERROR | $($_.Exception.Message)"
+    exit 2
+}
